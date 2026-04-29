@@ -1,0 +1,6 @@
+*.db *.duckdb *.sqlite *.parquet *.csv data/
+.env .env.* *.key *.pem credentials/ secrets/
+__pycache__/ *.pyc *.pyo *.egg-info/ dist/ build/
+.vscode/ .idea/ *.swp
+output/ charts/ *.png *.jpg
+.DS_Store Thumbs.db
