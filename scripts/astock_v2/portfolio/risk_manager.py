@@ -122,13 +122,14 @@ class RiskManager:
             return ExitDecision(should_exit=True, reason="max_hold",
                                 info=f"持仓满 {actual_days} 个交易日")
 
-        # 行业分数大幅塌方（信号失效）— 可通过配置关闭
+        # 行业分数大幅塌方（信号失效）— 信号消失=持有逻辑消失
         if self.use_score_drop_exit:
+            threshold = getattr(C, 'SCORE_DROP_THRESHOLD', 0.5)
             if (cur_industry_score is not None
                     and entry_industry_score is not None
                     and not pd.isna(cur_industry_score)
-                    and entry_industry_score - cur_industry_score > 0.3):
+                    and entry_industry_score - cur_industry_score > threshold):
                 return ExitDecision(should_exit=True, reason="score_drop",
-                                    info="行业分数较入场时下降>0.3")
+                                    info=f"行业分数较入场时下降>{threshold}")
 
         return ExitDecision(should_exit=False)

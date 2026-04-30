@@ -69,9 +69,9 @@ class PortfolioAllocator:
         if industry_picks.empty or stock_picks.empty:
             return []
 
-        # 1. 总仓位（按 regime 缩放，反转策略允许 >1.0 加码）
-        total_weight = min(1.2, regime_scale)  # 最高120%仓位（允许轻微杠杆）
-        max_pos = max(1, min(int(self.max_positions * regime_scale), self.max_positions + 2))
+        # 1. 总仓位（按 regime 缩放，无免费杠杆）
+        total_weight = min(1.0, regime_scale)
+        max_pos = max(1, int(self.max_positions * regime_scale))
 
         # 2. 行业层 softmax 权重（避免极端集中）
         ind_scores = industry_picks.set_index('industry')['score']

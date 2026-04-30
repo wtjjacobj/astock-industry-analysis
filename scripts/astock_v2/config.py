@@ -34,7 +34,7 @@ OOS_START = "2024-04-30"
 # 'blend': 原有 A+C 连续化混合（默认）
 # 'a10'  : 纯 A10 策略（60日MA偏离 < -20% 的二值信号）
 # 'a9'   : A9 策略（回撤>20% + 换手率极低）
-STRATEGY_MODE = "a9"
+STRATEGY_MODE = "blend"  # Claude审计：a9是A1-A10 grid search产物，blend更稳健
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -125,13 +125,14 @@ TOP_N_PER_INDUSTRY = 3               # 行业内打分前 3 进入组合候选�
 # ═══════════════════════════════════════════════════════════════════
 # 第 3 层：组合管理 & 风控
 # ═══════════════════════════════════════════════════════════════════
-HOLD_DAYS = 35                       # 持仓周期 35 个交易日（约7周，IC峰值在40d，35d兼顾换仓效率）
-STOPLOSS_PCT = -0.15                 # 个股止损 -15%（禁用，止损太频繁吃掉利润）
-STOP_LOSS_PCT = -0.15                # 个股止损线 -15%（兼容命名）
+HOLD_DAYS = 15                       # 持仓周期 15 个交易日（Claude：35天匹配IC峰值=过拟合IC曲线）
+STOPLOSS_PCT = -0.10                 # 个股止损 -10%（Claude审计后修正：-8%太频繁，-15%太宽）
+STOP_LOSS_PCT = -0.10                # 个股止损线 -10%（兼容命名）
 TAKEPROFIT_PCT = 0.20                # 止盈 +20%（可选）
-USE_STOPLOSS = False                 # 禁用止损——到期退出胜率83%远高于止损(1%)
+USE_STOPLOSS = True                  # 启用止损（Claude审计：禁用止损=选择偏差）
 USE_TAKEPROFIT = False
-USE_SCORE_DROP_EXIT = False          # 关闭行业分数塌方退出（47.7%交易因此退出，属噪声信号）
+SCORE_DROP_THRESHOLD = 0.5           # 行业分数塌方退出阈值（Claude建议：0.3太敏感，0.5更稳健）
+USE_SCORE_DROP_EXIT = True           # 启用信号失效退出（Claude：信号消失=持有逻辑消失）
 
 # 行业内权重
 WeightingScheme = Literal["equal", "score"]
