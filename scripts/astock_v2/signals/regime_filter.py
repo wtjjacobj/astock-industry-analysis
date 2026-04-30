@@ -1,28 +1,20 @@
 """
-Regime Filter — 大盘环境过滤器（连续化版本）
-============================================
+Regime Filter — 大盘环境过滤器（反转策略专用版）
+==================================================
 
-输出每天一个 [0, 1] 的连续"激进度"系数，而非离散的 3 档。
+反转策略的核心洞察：信号在市场恐慌时最强，在牛市中几乎无效。
+因此，regime filter 的逻辑与传统趋势策略完全相反：
 
-逻辑：
-- 基于 price vs MA250 的偏离百分比，通过 sigmoid 映射到 [0, 1]
-- 斜率 < 0 时额外打 8 折
-- 正常市场：clamp 到 [0.2, 1.0]（最差也保留 20% 仓位）
-- 严重熊市（price < 0.9 * MA250）：clamp 到 [0.0, 0.3]
-- 5 日 EMA 平滑，避免仓位突变
+信号强度按市场状态：
+  严重熊市 (price < 0.9*MA250): IC=+0.138, alpha=+2.59% → 满仓甚至加码 (1.1)
+  熊市   (price < MA250):       IC=+0.064, alpha=+1.91% → 高仓位 (0.9)
+  牛市   (price > MA250):       IC=+0.003, alpha=+0.65% → 低仓位 (0.5-0.7)
 """
 from __future__ import annotations
 import numpy as np
 import pandas as pd
 
 from .. import config as C
-
-
-def _sigmoid(x: np.ndarray | float) -> np.ndarray | float:
-    """Numerically stable sigmoid"""
-    return np.where(x >= 0,
-                    1 / (1 + np.exp(-x)),
-                    np.exp(x) / (1 + np.exp(x)))
 
 
 class RegimeFilter:
@@ -35,44 +27,54 @@ class RegimeFilter:
         self._scale: pd.Series | None = None
 
     def compute(self) -> pd.Series:
-        """返回 dates → 仓位激进度系数 ∈ [0, 1]（连续值）"""
+        """返回 dates → 仓位激进度系数（连续值）
+
+        反转策略的 regime：市场越惨，信号越强，仓位越大。
+        """
         if self.index_close is None or len(self.index_close) == 0:
             return pd.Series(dtype=float)
 
         s = self.index_close
         ma = s.rolling(self.ma_long).mean()
 
-        # 1. 价格 vs MA250 的偏离百分比
-        price_vs_ma_pct = (s - ma) / ma * 100  # e.g. -15 means 15% below MA250
-
-        # 2. 斜率用百分比变化（而非绝对价格变化），消除指数点位漂移偏差
+        # 1. 斜率用百分比变化，消除指数点位漂移偏差
         slope = s.pct_change(self.slope_days)
 
-        # 3. sigmoid 映射: 中心在 0（即价格 = MA250 时 score=0.5）
-        #    /5 控制灵敏度：偏离 5% → sigmoid(1)=0.73，偏离 -5% → sigmoid(-1)=0.27
-        regime_score = pd.Series(
-            _sigmoid((price_vs_ma_pct.values - 0) / 5),
-            index=s.index
-        )
+        # 2. 构建反转策略的 regime scale
+        #    核心：市场越差 → 信号越强 → 仓位越大
+        regime_scale = pd.Series(np.nan, index=s.index, dtype=float)
 
-        # 4. 斜率 < 0 时打 8 折（趋势向下时更保守）
-        regime_score[slope < 0] *= 0.8
-
-        # 5. 严重熊市（价格低于 MA250 的 90%，即偏离 > -10%）单独 clamp
+        # --- 严重熊市: price < 0.9 * MA250 ---
+        # IC=+0.138, alpha=+2.59%/20d, hit rate=63%
+        # 信号在此环境最强，最大 conviction
         severe_bear = s < ma * 0.9
-        # 正常范围: [0.2, 1.0]
-        regime_score = regime_score.clip(0.2, 1.0)
-        # 严重熊市: [0.0, 0.3]
-        regime_score[severe_bear] = regime_score[severe_bear].clip(0.0, 0.3)
+        regime_scale[severe_bear] = 1.1
 
-        # 6. warmup 期（MA 未计算出来）默认 1.0
-        regime_score[ma.isna()] = 1.0
+        # --- 普通熊市: price < MA250 but not severe ---
+        # IC=+0.064, alpha=+1.91%/20d
+        bear = (s < ma) & ~severe_bear
+        regime_scale[bear] = 0.9
 
-        # 7. 5 日 EMA 平滑，避免仓位突然跳变
-        regime_score = regime_score.ewm(span=5, adjust=False).mean()
+        # --- 牛市: price >= MA250 ---
+        # IC=+0.003, alpha=+0.65%/20d — 信号很弱
+        bull = (s >= ma) & ~ma.isna()
+        # 牛市中还要看斜率：上涨趋势中反转完全失效，横盘/回调时略有机会
+        regime_scale[bull & (slope > 0)] = 0.5   # Trending up — reversal doesn't work
+        regime_scale[bull & (slope <= 0)] = 0.7   # Sideways/dipping — some opportunity
 
-        self._scale = regime_score
-        return regime_score
+        # 3. warmup 期（MA 未计算出来）默认 1.0
+        #    反转策略需要早期参与，不限制
+        regime_scale[ma.isna()] = 1.0
+
+        # 4. 3 日 EMA 平滑（比之前的 span=5 更快响应）
+        #    反转策略需要快速响应市场状态变化
+        regime_scale = regime_scale.ewm(span=3, adjust=False).mean()
+
+        # 5. 处理残留 NaN（slope 首几行为 NaN）
+        regime_scale = regime_scale.fillna(1.0)
+
+        self._scale = regime_scale
+        return regime_scale
 
     def aligned_to(self, dates: pd.DatetimeIndex) -> pd.Series:
         """对齐到目标日期 (用 ffill 处理周末)"""

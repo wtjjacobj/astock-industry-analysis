@@ -121,9 +121,9 @@ class IndustryScorer:
 
         # 子项 2：冷因子共振强度（连续版，不再用阈值计数）
         # 5 个独立因子做横截面 rank，越冷 (rank 越低) 越好
-        # 去除 bias20（与 ret_20d 高相关）和 bull（与 skew 高相关）
+        # 冷因子：bias60/ret_20d/turnover/amt_decay/skew（5因子，skew虽有独立项但冷共振中仍需保留）
         cold_factors = ['bias60', 'ret_20d', 'turnover',
-                        'skew', 'amt_decay']
+                        'amt_decay', 'skew']
         cold_panel = []
         for k in cold_factors:
             r = _cross_sectional_rank(F[k])
@@ -204,7 +204,7 @@ class IndustryScorer:
             # dd_20d 越负 → -dd_20d 越大 → rank 越高
             a9_dd_rank = _cross_sectional_rank(-F['dd_20d'])
             # A9 子项 2：冷因子共振（5 因子，底部排名 = 最冷 = 最高分）
-            a9_cold_factors = ['bias20', 'bias60', 'ret_20d', 'turnover', 'skew']
+            a9_cold_factors = ['bias60', 'ret_20d', 'turnover', 'skew']
             a9_cold_panel = []
             for k in a9_cold_factors:
                 a9_cold_panel.append(1.0 - _cross_sectional_rank(F[k]))
@@ -213,7 +213,7 @@ class IndustryScorer:
             a9_score = 0.6 * a9_dd_rank + 0.4 * a9_cold_rank
             a9_score = _cross_sectional_rank(a9_score)
             c_score = self._compute_c_score(F)
-            blend = 0.85 * a9_score + 0.15 * a_score
+            blend = 0.7 * a9_score + 0.3 * a_score
         else:
             print("📊 合成 A / C 综合分数...")
             a_score = self._compute_a_score(F)
