@@ -126,10 +126,10 @@ TOP_N_PER_INDUSTRY = 3               # 行业内打分前 3 进入组合候选�
 # 第 3 层：组合管理 & 风控
 # ═══════════════════════════════════════════════════════════════════
 HOLD_DAYS = 35                       # 持仓周期 35 个交易日（约7周，IC峰值在40d，35d兼顾换仓效率）
-STOPLOSS_PCT = -0.08                 # 个股止损 -8%
-STOP_LOSS_PCT = -0.08                # 个股止损线 -8%（兼容命名）
+STOPLOSS_PCT = -0.15                 # 个股止损 -15%（禁用，止损太频繁吃掉利润）
+STOP_LOSS_PCT = -0.15                # 个股止损线 -15%（兼容命名）
 TAKEPROFIT_PCT = 0.20                # 止盈 +20%（可选）
-USE_STOPLOSS = True
+USE_STOPLOSS = False                 # 禁用止损——到期退出胜率83%远高于止损(1%)
 USE_TAKEPROFIT = False
 USE_SCORE_DROP_EXIT = False          # 关闭行业分数塌方退出（47.7%交易因此退出，属噪声信号）
 
@@ -147,7 +147,7 @@ INTER_INDUSTRY_WEIGHTING: InterIndustryScheme = "score"
 # ═══════════════════════════════════════════════════════════════════
 ENTRY_PRICE = "next_open"            # 次日开盘价入场
 EXIT_PRICE = "open"                  # 退出也用开盘价
-REBALANCE_FREQ_DAYS = 5              # 每5个交易日rebalance一次（配合25天持仓周期）
+REBALANCE_FREQ_DAYS = 5              # 每5个交易日rebalance（平衡信号捕捉和换手成本）
 
 # 输出
 SAVE_TRADES = True
