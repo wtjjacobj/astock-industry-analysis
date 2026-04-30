@@ -84,20 +84,30 @@ class RiskManager:
 
         ret = current_price / entry_price - 1.0
 
-        # 止损（含 gap-down 保护）
-        if self.use_stoploss and ret <= self.stoploss_pct:
-            # 检查是否为 gap-down（损失超过止损线的1.5倍）
-            if ret < self.stoploss_pct * 1.5:
+        # 止损（含盘中低价保护）
+        # 使用盘中最低价判断：即使收盘价未触及止损线，
+        # 盘中低点触及也应触发止损（更贴近真实市价止损单行为）
+        low_ret = None
+        if current_low is not None and not np.isnan(current_low):
+            low_ret = current_low / entry_price - 1.0
+
+        # 止损触发条件：收盘价触线 OR 盘中最低价触线
+        trigger_ret = None
+        if self.use_stoploss:
+            if ret <= self.stoploss_pct:
+                trigger_ret = ret
+            elif low_ret is not None and low_ret <= self.stoploss_pct:
+                trigger_ret = low_ret
+                log.info("盘中低价触发止损: 最低亏损 %.1f%%, 收盘亏损 %.1f%%",
+                         low_ret * 100, ret * 100)
+
+        if trigger_ret is not None:
+            # gap-down 告警
+            if trigger_ret < self.stoploss_pct * 1.5:
                 log.warning("gap-down 保护触发: 实际亏损 %.1f%%, 止损线 %.1f%%",
-                            ret * 100, self.stoploss_pct * 100)
-            # 如果有最低价信息，也记录
-            if current_low is not None and not np.isnan(current_low):
-                low_ret = current_low / entry_price - 1.0
-                if low_ret < ret:
-                    log.info("盘中最低价亏损 %.1f%% (收盘亏损 %.1f%%)",
-                             low_ret * 100, ret * 100)
+                            trigger_ret * 100, self.stoploss_pct * 100)
             return ExitDecision(should_exit=True, reason="stoploss",
-                                info=f"亏损{ret*100:.1f}%触发止损")
+                                info=f"亏损{trigger_ret*100:.1f}%触发止损")
 
         # 止盈
         if self.use_takeprofit and ret >= self.takeprofit_pct:

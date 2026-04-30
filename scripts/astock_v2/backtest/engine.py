@@ -223,6 +223,8 @@ class BacktestEngine:
                             exec_price = cur_price
                     except (KeyError, TypeError, ValueError):
                         exec_price = cur_price
+                # 止损滑点已包含在 SLIPPAGE 配置中，不额外惩罚
+
                 proceeds = pos.shares * exec_price
                 fee = self._sell_cost(proceeds)
                 cash += proceeds - fee
