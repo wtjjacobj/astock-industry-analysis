@@ -1,3 +1,16 @@
+# A-Share Sector Rotation & Quantitative Factor Toolkit
+
+> **English Overview** | [中文完整文档](#a股行业分析工具集)
+
+A **Python quantitative equity research toolkit** covering **337 Shenwan Level-3 industries**, featuring daily momentum/confirmation signal detection, multi-factor Information Coefficient (IC) analysis, strategy backtesting, and Bloomberg-style terminal visualizations.
+
+### Key Modules
+- **Dual-Filter Momentum Signal Detection (`C5+A2`)**: Daily cross-sectional scans across 337 L3 industries combining momentum breakouts with confirmation filters.
+- **Multi-Factor & Sector Rotation IC Engine**: Iterative factor analyzers (`v1–v3`), rank-IC decay diagnostics, and sector-rotation bump charts.
+- **Backtesting & Terminal-Grade Visualization**: Automated portfolio backtesting and high-density "crab chart" / heatmap dashboards to spot leading and lagging sectors at a glance.
+
+---
+
 # A股行业分析工具集
 
 基于申万L3三级行业(337个)的量化分析工具，涵盖信号检测、可视化、策略回测和选股。
